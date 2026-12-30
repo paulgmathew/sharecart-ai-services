@@ -19,6 +19,7 @@ class FakeExtractionService:
         del image_bytes
         return ExtractionSuccessResponse(
             storeName="Walmart",
+            storeAddress="123 Main Street, Springfield",
             confidence=0.93,
             scanType=scan_type,
             items=[ExtractionItem(name="Whole Milk", price=4.89, quantity="1", unit="gallon", confidence=0.96)],
@@ -57,6 +58,7 @@ def test_receipt_extract_success() -> None:
     payload = response.json()
     assert payload["success"] is True
     assert payload["scanType"] == "RECEIPT"
+    assert payload["storeAddress"] == "123 Main Street, Springfield"
     assert payload["items"][0]["name"] == "Whole Milk"
 
     app.dependency_overrides.clear()

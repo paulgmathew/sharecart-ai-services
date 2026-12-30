@@ -16,6 +16,9 @@ Requirements:
 - For price tags, parse offers like \"2 for $7\", \"$3.99 each\", \"member price\", and unit prices like \"$0.29 / oz\".
 - If partially visible text is uncertain, avoid guessing and reduce confidence.
 - Do not hallucinate missing products.
+- Extract the full store address shown on the receipt or price tag when readable.
+- Extract only the address text; do not add addresses that are not visible.
+- Return storeAddress as null when no address can be confidently read.
 
 Normalize obvious grocery abbreviations when confidence is high:
 - ORG BAN -> Organic Banana
@@ -25,6 +28,7 @@ Required JSON schema:
 {{
   "success": true,
   "storeName": "string or null",
+  "storeAddress": "string or null",
   "confidence": 0.0,
   "scanType": "{scan_type.value}",
   "items": [

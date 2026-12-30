@@ -18,6 +18,7 @@ class ExtractionItem(BaseModel):
 class ExtractionSuccessResponse(BaseModel):
     success: bool = True
     storeName: Optional[str] = None
+    storeAddress: Optional[str] = None
     confidence: float = Field(ge=0, le=1)
     scanType: ScanType
     items: list[ExtractionItem]
