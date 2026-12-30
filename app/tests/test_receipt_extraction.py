@@ -22,7 +22,7 @@ class FakeExtractionService:
             storeAddress="123 Main Street, Springfield",
             confidence=0.93,
             scanType=scan_type,
-            items=[ExtractionItem(name="Whole Milk", price=4.89, quantity="1", unit="gallon", confidence=0.96)],
+            items=[ExtractionItem(name="Whole Milk", price=4.89, unitPrice=4.89, quantity="1", unit="gallon", confidence=0.96)],
         )
 
 
@@ -60,6 +60,7 @@ def test_receipt_extract_success() -> None:
     assert payload["scanType"] == "RECEIPT"
     assert payload["storeAddress"] == "123 Main Street, Springfield"
     assert payload["items"][0]["name"] == "Whole Milk"
+    assert payload["items"][0]["unitPrice"] == 4.89
 
     app.dependency_overrides.clear()
 
