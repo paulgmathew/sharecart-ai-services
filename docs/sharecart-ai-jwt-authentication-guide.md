@@ -31,7 +31,7 @@ If invalid, return 401 Unauthorized.
 
 From Spring Boot implementation:
 - Subject claim contains user id.
-- Email is present as custom email claim.
+- Email may be present as custom claim.
 - Expiration exp claim is present.
 - Token is signed with HMAC using shared secret.
 - Current environment resolves to HS512 with the configured secret length.
@@ -53,6 +53,8 @@ Validation must perform all checks:
    - sub must exist
    - exp must exist
 
+Email claim is optional in the current AI API implementation.
+
 If any check fails, reject with 401.
 
 ## 6. Secret Management
@@ -66,6 +68,7 @@ Recommended env vars:
 Rules:
 - Do not hardcode secrets in source code.
 - Keep AI API secret exactly the same as Spring Boot secret.
+- Keep AI API algorithm exactly the same as Spring Boot signer.
 - Rotate secrets with coordinated deployment.
 - Use different secrets across environments (dev, staging, prod).
 
@@ -110,13 +113,15 @@ def authenticate_bearer_token(authorization: str | None = Header(default=None)):
 
     user_id = payload.get("sub")
     email = payload.get("email")
+    exp = payload.get("exp")
 
-    if not user_id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token missing subject")
+    if not user_id or not exp:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token claims")
 
     return {
         "user_id": user_id,
-        "email": email
+        "email": email,
+        "exp": exp,
     }
 ```
 
@@ -158,6 +163,7 @@ Example:
 4. Missing Authorization header is rejected.
 5. Non-Bearer Authorization header is rejected.
 6. Token with missing sub is rejected.
+7. Token with missing exp is rejected.
 
 ## 10. Security Notes
 

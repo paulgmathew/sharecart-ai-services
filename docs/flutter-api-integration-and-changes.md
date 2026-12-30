@@ -144,8 +144,10 @@ This AI service reuses your existing Spring Boot JWT ecosystem.
 How it works:
 - Flutter already has JWT from Spring Boot login flow
 - Flutter sends same token to AI service
-- AI service validates token locally using shared JWT_SECRET and HS256
-- Token claims extracted: userId, email, exp
+- AI service validates token locally using shared `APP_JWT_SECRET` (fallback `JWT_SECRET`)
+- AI service enforces configured algorithm via `APP_JWT_ALGORITHM` (fallback `JWT_ALGORITHM`, default `HS512`)
+- Required token claims: `sub`, `exp`
+- Optional token claim: `email`
 
 Why this design:
 - No extra network call to Spring Boot for token introspection
@@ -241,7 +243,8 @@ Flutter integration contract:
 
 ## 9. Operational Notes
 
-- For production, set JWT_SECRET exactly to Spring Boot secret.
+- For production, set `APP_JWT_SECRET` exactly to Spring Boot secret.
+- Set `APP_JWT_ALGORITHM` to match Spring Boot signing algorithm (default in this service: `HS512`).
 - Set OPENAI_API_KEY in environment.
 - In-memory rate limits are suitable for MVP and single-instance deployment.
 - For multi-instance scaling, replace limiter storage with Redis while keeping limiter interface intact.

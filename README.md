@@ -15,7 +15,8 @@ Existing ShareCart stack:
 - Spring Boot backend
 - JWT access tokens (issued by Spring Boot)
 
-This service validates JWT locally using the shared `JWT_SECRET` and `HS256`.
+This service validates JWT locally using the shared JWT secret and configured JWT algorithm.
+It validates JWTs only; it does not create or issue tokens.
 
 No login APIs are included.
 No database is used.
@@ -148,21 +149,25 @@ No auth required.
 ## Authentication and Authorization
 
 - Local JWT validation with `PyJWT`
-- Signature validation (`HS256`)
+- Signature validation using `APP_JWT_SECRET` (fallback `JWT_SECRET`)
+- Algorithm validation using `APP_JWT_ALGORITHM` (fallback `JWT_ALGORITHM`, default `HS512`)
 - Expiration validation (`exp`)
 - Malformed token rejection
-- Claims extraction: `userId`, `email`, `exp`
+- Required claims: `sub`, `exp`
+- Optional claim: `email`
 - Invalid auth returns `401`
 
 No RBAC is implemented in this service.
 
 ## Rate Limiting
 
-Per authenticated user (`userId`):
+Per authenticated user (`sub` claim):
 - 10 scans/hour
 - 50 scans/day
 
 MVP implementation uses in-memory storage with swappable limiter design.
+
+Note: limits are per service instance and reset on process restart/redeploy.
 
 Rate-limited requests return `429`.
 
@@ -209,11 +214,13 @@ Never logs JWT token or image content.
 The repository now includes a local `.env` with production-oriented defaults.
 
 Important:
-- Replace `JWT_SECRET` in `.env` with the exact shared Spring Boot JWT secret before deployment.
+- Replace `APP_JWT_SECRET` in `.env` with the exact shared Spring Boot JWT secret before deployment.
+- Set `APP_JWT_ALGORITHM` to match your Spring Boot signer (default in this service is `HS512`).
 - Set `OPENAI_API_KEY` in `.env`.
 
 Required values:
-- `JWT_SECRET` (must match Spring Boot secret)
+- `APP_JWT_SECRET` (must match Spring Boot secret)
+- `APP_JWT_ALGORITHM` (must match Spring Boot algorithm)
 - `OPENAI_API_KEY`
 
 You can still use `.env.example` as a reference template.
@@ -222,7 +229,10 @@ You can still use `.env.example` as a reference template.
 
 | Variable | Purpose | Default |
 |----------|---------|----------|
-| `JWT_SECRET` | Shared secret from Spring Boot backend | `change-me` |
+| `APP_JWT_SECRET` | Shared secret from Spring Boot backend | `change-me` |
+| `APP_JWT_ALGORITHM` | JWT signing algorithm expected by this service | `HS512` |
+| `JWT_SECRET` | Backward-compatible fallback secret var | `change-me` |
+| `JWT_ALGORITHM` | Backward-compatible fallback algorithm var | `HS512` |
 | `OPENAI_API_KEY` | OpenAI API key for GPT-4 Mini model | (empty, required) |
 | `OPENAI_MODEL` | OpenAI model for extraction | `gpt-4.1-mini` |
 | `OPENAI_TIMEOUT_SECONDS` | API call timeout | `25` |
@@ -276,7 +286,8 @@ This project now includes Render blueprint config in [render.yaml](render.yaml).
 3. Connect the repository.
 4. Render detects [render.yaml](render.yaml) and creates the web service.
 5. In Render Environment settings, set secret values:
-	- JWT_SECRET (must match Spring Boot JWT secret)
+  - APP_JWT_SECRET (must match Spring Boot JWT secret)
+  - APP_JWT_ALGORITHM (must match Spring Boot JWT algorithm)
 	- OPENAI_API_KEY
 6. Deploy.
 
@@ -288,7 +299,8 @@ This project now includes Render blueprint config in [render.yaml](render.yaml).
 4. Keep Dockerfile path as Dockerfile.
 5. Set health check path to /health.
 6. Add the same required environment variables as in [render.yaml](render.yaml), plus secrets:
-	- JWT_SECRET
+  - APP_JWT_SECRET
+  - APP_JWT_ALGORITHM
 	- OPENAI_API_KEY
 7. Deploy.
 
@@ -355,6 +367,12 @@ Common statuses:
 - `429` rate limit exceeded
 - `500` AI processing failure
 
+Common `401` messages:
+- `Missing bearer token`
+- `Token expired`
+- `Invalid token`
+- `Invalid token claims`
+
 ## Troubleshooting
 
 ### OpenAI API Key Missing/Invalid
@@ -367,7 +385,7 @@ Error: "Unable to extract items from image" (500)
 ```
 Error: "Invalid token" (401)
 ```
-**Solution**: Ensure `JWT_SECRET` in `.env` matches the Spring Boot backend secret exactly.
+**Solution**: Ensure `APP_JWT_SECRET` in `.env` matches the Spring Boot backend secret exactly, and `APP_JWT_ALGORITHM` matches Spring Boot.
 
 ### Rate Limit Exceeded
 ```
@@ -423,23 +441,9 @@ SCAN_TYPE=RECEIPT \
 ./scripts/smoke_test.sh
 ```
 
-### Profiling
+### Request Tracing
 
-Add to `app/main.py` before `app.include_router()`:
-
-```python
-from fastapi_slowapi import Limiter
-from fastapi import Request
-import time
-
-@app.middleware("http")
-async def add_process_time_header(request: Request, call_next):
-    start_time = time.time()
-    response = await call_next(request)
-    process_time = time.time() - start_time
-    response.headers["X-Process-Time"] = str(process_time)
-    return response
-```
+Use `X-Request-ID` returned in each response to trace a request across logs.
 
 ## License
 

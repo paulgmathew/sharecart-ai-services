@@ -24,6 +24,7 @@ After user confirmation, Flutter sends final data to Spring Boot for persistence
 
 This API intentionally does not:
 - Provide login or user management
+- Issue or create JWT tokens
 - Replace Spring Boot business authorization
 - Persist extracted data to any database
 - Store uploaded images for long-term use
@@ -44,6 +45,10 @@ Expected request:
   - scanType (required: RECEIPT or PRICE_TAG)
   - latitude (optional)
   - longitude (optional)
+
+Upload constraints:
+- Allowed image extensions: jpg, jpeg, png, webp
+- Maximum upload size: 10 MB (default `MAX_UPLOAD_BYTES=10485760`)
 
 Health endpoints:
 - GET /health
@@ -98,6 +103,7 @@ Per authenticated user limits:
 Behavior:
 - Implemented in-memory for MVP
 - Designed so storage can be swapped (for example, Redis)
+- Limits are per service instance and reset on process restart/redeploy
 - Returns 429 Too Many Requests when limits are exceeded
 
 ## 8. Response Shape
@@ -125,6 +131,12 @@ Typical `401` causes:
 - Token expired
 - Invalid token signature/algorithm/structure
 - Missing required claims (`sub`, `exp`)
+
+Typical `401` auth messages:
+- Missing bearer token
+- Token expired
+- Invalid token
+- Invalid token claims
 
 ## 9. Technologies Used
 
@@ -168,6 +180,7 @@ This API is implemented with production orientation:
 - Dependency-based authentication and services
 - Structured JSON logging
 - Request-scoped tracing with `request_id` and response `X-Request-ID`
+- JWT validation diagnostics in logs (error type, expected algorithm, token header algorithm, claim keys)
 - Consistent JSON error responses
 - Stateless architecture for horizontal scalability
 - Test coverage for auth, extraction route behavior, and rate limiting
